@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>손익비 계산기</title>
+<title>차트 손익비 계산기</title>
 <style>
   :root {
     --bg: #0e1117;
@@ -11,8 +11,8 @@
     --line: #232a36;
     --text: #e8ecf2;
     --dim: #7d8798;
-    --up: #f04452;   /* 한국식: 빨강 = 수익 */
-    --down: #3182f6; /* 파랑 = 손실 */
+    --up: #f04452;
+    --down: #3182f6;
     --gold: #f5c04e;
   }
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -23,42 +23,22 @@
     min-height: 100vh;
     display: flex;
     justify-content: center;
-    padding: 24px 16px 60px;
+    padding: 24px 12px 60px;
   }
-  .wrap { width: 100%; max-width: 460px; }
-
-  h1 {
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    margin-bottom: 4px;
-  }
-  .sub { font-size: 12px; color: var(--dim); margin-bottom: 20px; }
+  .wrap { width: 100%; max-width: 520px; }
+  h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: var(--dim); margin-bottom: 16px; }
 
   .card {
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 18px;
-    margin-bottom: 14px;
+    padding: 16px;
+    margin-bottom: 12px;
   }
-  .card h2 {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--dim);
-    letter-spacing: 0.5px;
-    margin-bottom: 14px;
-  }
-
-  .row { display: flex; gap: 10px; }
-  .field { flex: 1; margin-bottom: 12px; }
-  .field:last-child { margin-bottom: 0; }
-  label {
-    display: block;
-    font-size: 12px;
-    color: var(--dim);
-    margin-bottom: 6px;
-  }
+  .row { display: flex; gap: 8px; }
+  .field { flex: 1; }
+  label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 6px; }
   input {
     width: 100%;
     background: var(--bg);
@@ -69,232 +49,335 @@
     font-size: 16px;
     font-variant-numeric: tabular-nums;
     outline: none;
-    transition: border-color .15s;
   }
   input:focus { border-color: #4a5568; }
   input::placeholder { color: #444d5c; }
+  button {
+    background: #2b3547;
+    color: var(--text);
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:active { background: #38455c; }
 
-  /* 판정 */
+  #status { font-size: 12px; color: var(--dim); margin-top: 10px; display: none; }
+  #status.show { display: block; }
+
+  #chartCard { display: none; }
+  #chartCard.show { display: block; }
+  #chartTitle { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  #chartPrice { font-size: 12px; color: var(--dim); margin-bottom: 10px; }
+  canvas { width: 100%; display: block; border-radius: 8px; }
+
   .verdict {
     text-align: center;
-    padding: 22px 18px;
+    padding: 18px;
     border-radius: 14px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     border: 1px solid var(--line);
     background: var(--panel);
     display: none;
   }
   .verdict.show { display: block; }
-  .verdict .rr {
-    font-size: 44px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -1px;
-    line-height: 1.1;
-  }
-  .verdict .rr small { font-size: 18px; font-weight: 600; color: var(--dim); }
-  .verdict .msg { font-size: 14px; font-weight: 700; margin-top: 8px; }
+  .verdict .rr { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+  .verdict .rr small { font-size: 16px; font-weight: 600; color: var(--dim); }
+  .verdict .msg { font-size: 14px; font-weight: 700; margin-top: 6px; }
+  .verdict .why { font-size: 12px; color: var(--dim); margin-top: 4px; }
   .verdict.go { border-color: rgba(240,68,82,.45); }
   .verdict.go .rr, .verdict.go .msg { color: var(--up); }
   .verdict.hold { border-color: rgba(245,192,78,.4); }
   .verdict.hold .rr, .verdict.hold .msg { color: var(--gold); }
   .verdict.skip { border-color: rgba(49,130,246,.45); }
   .verdict.skip .rr, .verdict.skip .msg { color: var(--down); }
-  .verdict .why { font-size: 12px; color: var(--dim); margin-top: 6px; }
 
-  /* 결과 */
   .results { display: none; }
   .results.show { display: block; }
   .rline {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px;
   }
   .rline:last-child { border-bottom: none; }
   .rline .k { color: var(--dim); }
   .rline .v { font-weight: 700; font-variant-numeric: tabular-nums; }
   .v.red { color: var(--up); }
   .v.blue { color: var(--down); }
-
-  .split { margin-top: 4px; }
-  .split .step {
-    display: flex;
-    justify-content: space-between;
-    padding: 9px 12px;
-    background: var(--bg);
-    border-radius: 10px;
-    margin-bottom: 8px;
-    font-size: 13px;
-  }
-  .split .step .n { color: var(--dim); }
-  .split .step .d { font-weight: 600; font-variant-numeric: tabular-nums; }
-
-  .hint {
-    font-size: 11.5px;
-    color: var(--dim);
-    line-height: 1.6;
-    padding: 0 4px;
-  }
+  .basis { font-size: 11.5px; color: var(--dim); margin-top: 8px; line-height: 1.6; }
+  h2 { font-size: 12px; font-weight: 600; color: var(--dim); letter-spacing: .5px; margin-bottom: 12px; }
+  .mt { margin-top: 12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>손익비 계산기</h1>
-  <div class="sub">진입 전에 계산하세요. 손익비 2:1 미만이면 스킵.</div>
+  <h1>차트 손익비 계산기</h1>
+  <div class="sub">종목과 진입가를 넣으면 차트의 최근 저점·고점으로 손절가와 목표가를 제안합니다.</div>
 
   <div class="card">
-    <h2>계좌 설정</h2>
     <div class="row">
+      <div class="field" style="flex:1.4">
+        <label>종목 (이름 또는 코드)</label>
+        <input type="text" id="tick" placeholder="삼성전자, 005930, TSLA">
+      </div>
+      <div class="field">
+        <label>진입가 (빈칸 = 현재가)</label>
+        <input type="text" id="entry" inputmode="decimal" placeholder="현재가">
+      </div>
+      <div class="field" style="flex:0">
+        <label>&nbsp;</label>
+        <button id="go">조회</button>
+      </div>
+    </div>
+    <div class="row mt">
       <div class="field">
         <label>계좌 총액 (원)</label>
         <input type="text" id="acct" inputmode="numeric" placeholder="50,000,000">
       </div>
       <div class="field">
-        <label>트레이드당 리스크 (%)</label>
-        <input type="text" id="risk" inputmode="decimal" placeholder="1" value="1">
+        <label>리스크 (%)</label>
+        <input type="text" id="risk" inputmode="decimal" value="1">
       </div>
     </div>
+    <div id="status"></div>
   </div>
 
-  <div class="card">
-    <h2>매매 계획</h2>
-    <div class="field">
-      <label>종목명</label>
-      <input type="text" id="tick" placeholder="삼성전자">
-    </div>
-    <div class="field">
-      <label>진입가</label>
-      <input type="text" id="entry" inputmode="decimal" placeholder="72,000">
-    </div>
-    <div class="row">
-      <div class="field">
-        <label>손절가</label>
-        <input type="text" id="stop" inputmode="decimal" placeholder="69,500">
-      </div>
-      <div class="field">
-        <label>목표가</label>
-        <input type="text" id="target" inputmode="decimal" placeholder="78,000">
-      </div>
-    </div>
+  <div class="card" id="chartCard">
+    <div id="chartTitle"></div>
+    <div id="chartPrice"></div>
+    <canvas id="chart" height="300"></canvas>
   </div>
 
   <div class="verdict" id="verdict">
-    <div class="rr" id="rrVal">—</div>
+    <div class="rr" id="rrVal"></div>
     <div class="msg" id="rrMsg"></div>
     <div class="why" id="rrWhy"></div>
   </div>
 
   <div class="card results" id="results">
-    <h2 id="resTitle">포지션</h2>
-    <div class="rline"><span class="k">매수 수량</span><span class="v" id="qty">—</span></div>
-    <div class="rline"><span class="k">투입 금액</span><span class="v" id="cost">—</span></div>
-    <div class="rline"><span class="k">손절 시 손실</span><span class="v blue" id="loss">—</span></div>
-    <div class="rline"><span class="k">목표 도달 시 수익</span><span class="v red" id="gain">—</span></div>
-    <div class="rline"><span class="k">손절폭 / 목표폭</span><span class="v" id="pct">—</span></div>
-  </div>
-
-  <div class="card results" id="splitCard">
-    <h2>분할 플랜</h2>
-    <div class="split">
-      <div class="step"><span class="n">1차 진입 (50%)</span><span class="d" id="s1">—</span></div>
-      <div class="step"><span class="n">2차 진입 (50%) — 방향 확인 후</span><span class="d" id="s2">—</span></div>
-      <div class="step"><span class="n">1차 익절 (50%) — 2R 지점</span><span class="d" id="s3">—</span></div>
-      <div class="step"><span class="n">잔량 — 추세 이탈까지 보유</span><span class="d" id="s4">—</span></div>
-    </div>
-  </div>
-
-  <div class="hint">
-    수량 = (계좌 × 리스크%) ÷ (진입가 − 손절가). 손절가가 계좌를 지키는 기준이며, 손절가를 아래로 옮기면 수량이 자동으로 줄어듭니다.
+    <h2>제안 플랜</h2>
+    <div class="rline"><span class="k">진입가</span><span class="v" id="oEntry"></span></div>
+    <div class="rline"><span class="k">손절가</span><span class="v blue" id="oStop"></span></div>
+    <div class="rline"><span class="k">목표가</span><span class="v red" id="oTarget"></span></div>
+    <div class="rline"><span class="k">매수 수량</span><span class="v" id="oQty"></span></div>
+    <div class="rline"><span class="k">손절 시 손실</span><span class="v blue" id="oLoss"></span></div>
+    <div class="rline"><span class="k">목표 도달 시 수익</span><span class="v red" id="oGain"></span></div>
+    <div class="basis" id="basis"></div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const inputs = ['acct','risk','tick','entry','stop','target'];
+const NAME_MAP = {
+  '삼성전자':'005930.KS','sk하이닉스':'000660.KS','하이닉스':'000660.KS',
+  '현대차':'005380.KS','현대자동차':'005380.KS','기아':'000270.KS',
+  '네이버':'035420.KS','카카오':'035720.KS','lg에너지솔루션':'373220.KS',
+  '테슬라':'TSLA','팔란티어':'PLTR','아이온큐':'IONQ','엔비디아':'NVDA','애플':'AAPL'
+};
+let candles = [], meta = {}, isKR = false;
 
 function num(v){ return parseFloat(String(v).replace(/,/g,'')) || 0; }
-function fmt(n){ return n.toLocaleString('ko-KR', {maximumFractionDigits: 2}); }
-function won(n){ return fmt(Math.round(n)) + '원'; }
+function fmt(n, d){ return n.toLocaleString('ko-KR',{maximumFractionDigits: d ?? (isKR?0:2)}); }
 
-// 천단위 콤마 자동
-['acct','entry','stop','target'].forEach(id=>{
-  $(id).addEventListener('input', e=>{
-    const raw = e.target.value.replace(/[^0-9.]/g,'');
-    if(raw === '') { e.target.value=''; calc(); return; }
-    const parts = raw.split('.');
-    parts[0] = parseInt(parts[0]||'0').toLocaleString('ko-KR');
-    e.target.value = parts.length>1 ? parts[0]+'.'+parts[1] : parts[0];
-    calc();
-  });
+$('acct').addEventListener('input', e=>{
+  const raw = e.target.value.replace(/[^0-9]/g,'');
+  e.target.value = raw ? parseInt(raw).toLocaleString('ko-KR') : '';
 });
-$('risk').addEventListener('input', calc);
-$('tick').addEventListener('input', calc);
 
-function calc(){
-  const acct = num($('acct').value);
-  const riskPct = num($('risk').value);
-  const entry = num($('entry').value);
-  const stop = num($('stop').value);
-  const target = num($('target').value);
-  const tick = $('tick').value.trim();
+function resolveSymbol(input){
+  const t = input.trim();
+  const low = t.toLowerCase().replace(/\s/g,'');
+  if(NAME_MAP[low]) return [NAME_MAP[low]];
+  if(/^\d{6}$/.test(t)) return [t+'.KS', t+'.KQ'];
+  return [t.toUpperCase()];
+}
 
-  const v = $('verdict'), res = $('results'), sp = $('splitCard');
+async function fetchYahoo(sym){
+  const url = 'https://query1.finance.yahoo.com/v8/finance/chart/'+sym+'?range=6mo&interval=1d';
+  const proxies = [
+    'https://api.allorigins.win/raw?url='+encodeURIComponent(url),
+    'https://corsproxy.io/?url='+encodeURIComponent(url)
+  ];
+  for(const p of proxies){
+    try{
+      const r = await fetch(p);
+      if(!r.ok) continue;
+      const j = await r.json();
+      const res = j?.chart?.result?.[0];
+      if(res && res.timestamp) return res;
+    }catch(e){}
+  }
+  return null;
+}
 
-  if(!entry || !stop || !target || stop >= entry || target <= entry){
-    v.classList.remove('show'); res.classList.remove('show'); sp.classList.remove('show');
+$('go').addEventListener('click', run);
+$('tick').addEventListener('keydown', e=>{ if(e.key==='Enter') run(); });
+$('entry').addEventListener('keydown', e=>{ if(e.key==='Enter') run(); });
+
+async function run(){
+  const t = $('tick').value.trim();
+  if(!t){ setStatus('종목을 입력하세요.'); return; }
+  setStatus('데이터 불러오는 중…');
+  $('go').disabled = true;
+
+  let data = null, used = '';
+  for(const sym of resolveSymbol(t)){
+    data = await fetchYahoo(sym);
+    if(data){ used = sym; break; }
+  }
+  $('go').disabled = false;
+
+  if(!data){
+    setStatus('데이터를 불러오지 못했습니다. 코드(005930) 또는 티커(TSLA)로 다시 시도하거나, 잠시 후 재시도하세요.');
     return;
   }
+  setStatus('');
 
-  const riskPerShare = entry - stop;
-  const rewardPerShare = target - entry;
-  const rr = rewardPerShare / riskPerShare;
+  isKR = used.endsWith('.KS') || used.endsWith('.KQ');
+  const q = data.indicators.quote[0];
+  candles = data.timestamp.map((ts,i)=>({
+    t: ts, o:q.open[i], h:q.high[i], l:q.low[i], c:q.close[i]
+  })).filter(c=>c.o!=null && c.h!=null && c.l!=null && c.c!=null);
 
-  // 판정
+  meta = { symbol: used, name: t, currency: data.meta.currency, price: data.meta.regularMarketPrice };
+  analyze();
+}
+
+function setStatus(msg){
+  const s = $('status');
+  s.textContent = msg;
+  s.classList.toggle('show', !!msg);
+}
+
+function analyze(){
+  if(candles.length < 30) { setStatus('데이터가 부족합니다.'); return; }
+
+  const entry = num($('entry').value) || meta.price;
+  const last = candles[candles.length-1];
+
+  // 손절: 최근 15봉 스윙로우 0.5% 아래
+  const recent = candles.slice(-15);
+  const swingLow = Math.min(...recent.map(c=>c.l));
+  let stop = swingLow * 0.995;
+
+  // 손절폭이 너무 좁으면(0.8% 미만) 30봉 저점 사용
+  if((entry-stop)/entry < 0.008){
+    const wider = candles.slice(-30);
+    stop = Math.min(...wider.map(c=>c.l)) * 0.995;
+  }
+  if(stop >= entry) stop = entry * 0.97; // 진입가가 저점 근처면 -3% 폴백
+
+  const R = entry - stop;
+
+  // 목표: 60봉 고점 (저항) vs 2R 중 합리적인 쪽
+  const highs = candles.slice(-60);
+  const resistance = Math.max(...highs.map(c=>c.h));
+  let target, basisT;
+  if(resistance > entry + R * 1.5){
+    target = resistance;
+    basisT = '최근 60일 고점(저항선) ' + fmt(resistance);
+  } else {
+    target = entry + R * 2;
+    basisT = '저항이 가까워 2R 지점으로 설정';
+  }
+
+  const rr = (target-entry)/R;
+  drawChart(entry, stop, target);
+  showVerdict(rr);
+  showResults(entry, stop, target, rr, swingLow, basisT);
+}
+
+function showVerdict(rr){
+  const v = $('verdict');
   v.classList.add('show');
   v.classList.remove('go','hold','skip');
-  $('rrVal').innerHTML = rr.toFixed(2) + '<small> : 1</small>';
-  if(rr >= 2){
-    v.classList.add('go');
-    $('rrMsg').textContent = '진입 가능';
-    $('rrWhy').textContent = '손익비 2:1 이상 — 승률 40%만 돼도 기대값 플러스';
-  } else if(rr >= 1.5){
-    v.classList.add('hold');
-    $('rrMsg').textContent = '애매함';
-    $('rrWhy').textContent = '더 좋은 진입가를 기다리거나 목표를 재검토';
+  $('rrVal').innerHTML = rr.toFixed(2)+'<small> : 1</small>';
+  if(rr>=2){ v.classList.add('go'); $('rrMsg').textContent='진입 가능'; $('rrWhy').textContent='손익비 2:1 이상 — 승률 40%만 돼도 기대값 플러스'; }
+  else if(rr>=1.5){ v.classList.add('hold'); $('rrMsg').textContent='애매함'; $('rrWhy').textContent='조정 시 더 낮은 진입가를 기다리는 게 유리'; }
+  else { v.classList.add('skip'); $('rrMsg').textContent='스킵 권장'; $('rrWhy').textContent='저항까지 여유가 없음 — 지금 자리는 불리'; }
+}
+
+function showResults(entry, stop, target, rr, swingLow, basisT){
+  const res = $('results');
+  res.classList.add('show');
+  const cur = meta.currency==='KRW'?'원':' '+meta.currency;
+  $('oEntry').textContent = fmt(entry)+cur;
+  $('oStop').textContent = fmt(stop)+cur+' (−'+(((entry-stop)/entry)*100).toFixed(1)+'%)';
+  $('oTarget').textContent = fmt(target)+cur+' (+'+(((target-entry)/entry)*100).toFixed(1)+'%)';
+
+  const acct = num($('acct').value), riskPct = num($('risk').value);
+  if(acct>0 && riskPct>0 && meta.currency==='KRW'){
+    const riskAmt = acct*riskPct/100;
+    const qty = Math.floor(riskAmt/(entry-stop));
+    $('oQty').textContent = fmt(qty,0)+'주';
+    $('oLoss').textContent = '−'+fmt(Math.round(qty*(entry-stop)),0)+'원 ('+riskPct+'%)';
+    $('oGain').textContent = '+'+fmt(Math.round(qty*(target-entry)),0)+'원';
+  } else if(acct>0 && riskPct>0){
+    const riskAmt = acct*riskPct/100;
+    $('oQty').textContent = '환율 적용 필요 — 리스크 한도 '+fmt(riskAmt,0)+'원';
+    $('oLoss').textContent = '주당 −'+fmt(entry-stop)+' '+meta.currency;
+    $('oGain').textContent = '주당 +'+fmt(target-entry)+' '+meta.currency;
   } else {
-    v.classList.add('skip');
-    $('rrMsg').textContent = '스킵 권장';
-    $('rrWhy').textContent = '손익비 1.5:1 미만 — 승률 60% 이상 필요, 장기적으로 불리';
+    $('oQty').textContent = '계좌 총액 입력 시 계산';
+    $('oLoss').textContent = '—';
+    $('oGain').textContent = '—';
   }
+  $('basis').textContent = '손절 근거: 최근 15일 스윙로우 '+fmt(swingLow)+' 아래 0.5% · 목표 근거: '+basisT+' · 제안값이며 지지/저항은 차트에서 직접 확인 후 조정하세요.';
+}
 
-  // 포지션 계산 (계좌 입력 시)
-  if(acct > 0 && riskPct > 0){
-    const riskAmt = acct * riskPct / 100;
-    const qty = Math.floor(riskAmt / riskPerShare);
-    const cost = qty * entry;
-    const loss = qty * riskPerShare;
-    const gain = qty * rewardPerShare;
+function drawChart(entry, stop, target){
+  const card = $('chartCard');
+  card.classList.add('show');
+  $('chartTitle').textContent = meta.name+' ('+meta.symbol+')';
+  $('chartPrice').textContent = '현재가 '+fmt(meta.price)+(meta.currency==='KRW'?'원':' '+meta.currency);
 
-    res.classList.add('show'); sp.classList.add('show');
-    $('resTitle').textContent = tick ? tick + ' 포지션' : '포지션';
-    $('qty').textContent = fmt(qty) + '주';
-    $('cost').textContent = won(cost) + (cost > acct ? ' ⚠ 계좌 초과' : '');
-    $('loss').textContent = '−' + won(loss) + ' (계좌의 ' + riskPct + '%)';
-    $('gain').textContent = '+' + won(gain);
-    $('pct').textContent = '−' + ((riskPerShare/entry)*100).toFixed(1) + '% / +' + ((rewardPerShare/entry)*100).toFixed(1) + '%';
+  const cv = $('chart');
+  const dpr = window.devicePixelRatio||1;
+  const W = cv.clientWidth, H = 300;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
 
-    const half = Math.floor(qty/2);
-    const twoR = entry + riskPerShare * 2;
-    $('s1').textContent = fmt(half) + '주 @ ' + fmt(entry);
-    $('s2').textContent = fmt(qty - half) + '주';
-    $('s3').textContent = fmt(half) + '주 @ ' + fmt(twoR) + ' (2R)';
-    $('s4').textContent = fmt(qty - half) + '주';
-  } else {
-    res.classList.remove('show'); sp.classList.remove('show');
-  }
+  const data = candles.slice(-90);
+  const padR = 64, padT = 10, padB = 16;
+  const lows = data.map(c=>c.l), highs = data.map(c=>c.h);
+  let min = Math.min(...lows, stop), max = Math.max(...highs, target);
+  const span = max-min; min -= span*0.04; max += span*0.04;
+
+  const y = p => padT + (max-p)/(max-min)*(H-padT-padB);
+  const cw = (W-padR)/data.length;
+
+  // 캔들
+  data.forEach((c,i)=>{
+    const x = i*cw + cw/2;
+    const up = c.c >= c.o;
+    ctx.strokeStyle = ctx.fillStyle = up ? '#f04452' : '#3182f6';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+    const bw = Math.max(cw*0.6, 1.5);
+    const top = y(Math.max(c.o,c.c)), bot = y(Math.min(c.o,c.c));
+    ctx.fillRect(x-bw/2, top, bw, Math.max(bot-top,1));
+  });
+
+  // 라인
+  const lines = [
+    {p: target, color:'#f04452', label:'목표 '+fmt(target)},
+    {p: entry,  color:'#e8ecf2', label:'진입 '+fmt(entry)},
+    {p: stop,   color:'#3182f6', label:'손절 '+fmt(stop)}
+  ];
+  ctx.font = '10px sans-serif';
+  lines.forEach(L=>{
+    const ly = y(L.p);
+    ctx.strokeStyle = L.color;
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(0,ly); ctx.lineTo(W-padR,ly); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = L.color;
+    ctx.fillText(L.label, W-padR+4, ly+3);
+  });
 }
 </script>
 </body>
