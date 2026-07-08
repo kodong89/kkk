@@ -261,23 +261,33 @@ function analyze(){
   const recent = candles.slice(-15);
   const swingLow = Math.min(...recent.map(c=>c.l));
   let stop = swingLow * 0.995;
+  let basisS = '최근 15일 스윙로우 ' + fmt(swingLow) + ' 아래 0.5%';
 
   // 손절폭이 너무 좁으면(0.8% 미만) 30봉 저점 사용
-  if((entry-stop)/entry < 0.008){
+  if((entry-stop)/entry < 0.008 && stop < entry){
     const wider = candles.slice(-30);
-    stop = Math.min(...wider.map(c=>c.l)) * 0.995;
+    const low30 = Math.min(...wider.map(c=>c.l));
+    stop = low30 * 0.995;
+    basisS = '최근 30일 저점 ' + fmt(low30) + ' 아래 0.5%';
   }
-  if(stop >= entry) stop = entry * 0.97; // 진입가가 저점 근처면 -3% 폴백
+  if(stop >= entry){
+    stop = entry * 0.97; // 진입가가 최근 저점보다 아래면 -3% 폴백
+    basisS = '진입가가 최근 저점보다 낮아 진입가 대비 −3% 적용';
+  }
 
   const R = entry - stop;
 
-  // 목표: 60봉 고점 (저항) vs 2R 중 합리적인 쪽
+  // 목표: 60봉 고점 (저항) vs 2R — 단 진입가 대비 +20% 상한 (스윙 현실 범위)
   const highs = candles.slice(-60);
   const resistance = Math.max(...highs.map(c=>c.h));
+  const cap = entry * 1.20;
   let target, basisT;
-  if(resistance > entry + R * 1.5){
+  if(resistance > entry + R * 1.5 && resistance <= cap){
     target = resistance;
     basisT = '최근 60일 고점(저항선) ' + fmt(resistance);
+  } else if(resistance > cap){
+    target = Math.max(cap, entry + R * 2);
+    basisT = '저항(' + fmt(resistance) + ')이 너무 멀어 +20% 상한 적용 — 도달 시 분할 익절 후 재평가';
   } else {
     target = entry + R * 2;
     basisT = '저항이 가까워 2R 지점으로 설정';
@@ -286,7 +296,7 @@ function analyze(){
   const rr = (target-entry)/R;
   drawChart(entry, stop, target);
   showVerdict(rr);
-  showResults(entry, stop, target, rr, swingLow, basisT);
+  showResults(entry, stop, target, rr, basisS, basisT);
 }
 
 function showVerdict(rr){
@@ -299,7 +309,7 @@ function showVerdict(rr){
   else { v.classList.add('skip'); $('rrMsg').textContent='스킵 권장'; $('rrWhy').textContent='저항까지 여유가 없음 — 지금 자리는 불리'; }
 }
 
-function showResults(entry, stop, target, rr, swingLow, basisT){
+function showResults(entry, stop, target, rr, basisS, basisT){
   const res = $('results');
   res.classList.add('show');
   const cur = meta.currency==='KRW'?'원':' '+meta.currency;
@@ -310,9 +320,12 @@ function showResults(entry, stop, target, rr, swingLow, basisT){
   const acct = num($('acct').value), riskPct = num($('risk').value);
   if(acct>0 && riskPct>0 && meta.currency==='KRW'){
     const riskAmt = acct*riskPct/100;
-    const qty = Math.floor(riskAmt/(entry-stop));
-    $('oQty').textContent = fmt(qty,0)+'주';
-    $('oLoss').textContent = '−'+fmt(Math.round(qty*(entry-stop)),0)+'원 ('+riskPct+'%)';
+    const riskQty = Math.floor(riskAmt/(entry-stop));
+    const maxQty = Math.floor(acct/entry);
+    const qty = Math.min(riskQty, maxQty);
+    const realRisk = (qty*(entry-stop))/acct*100;
+    $('oQty').textContent = fmt(qty,0)+'주' + (riskQty>maxQty ? ' (계좌 한도)' : '');
+    $('oLoss').textContent = '−'+fmt(Math.round(qty*(entry-stop)),0)+'원 ('+realRisk.toFixed(1)+'%)';
     $('oGain').textContent = '+'+fmt(Math.round(qty*(target-entry)),0)+'원';
   } else if(acct>0 && riskPct>0){
     const riskAmt = acct*riskPct/100;
@@ -324,7 +337,7 @@ function showResults(entry, stop, target, rr, swingLow, basisT){
     $('oLoss').textContent = '—';
     $('oGain').textContent = '—';
   }
-  $('basis').textContent = '손절 근거: 최근 15일 스윙로우 '+fmt(swingLow)+' 아래 0.5% · 목표 근거: '+basisT+' · 제안값이며 지지/저항은 차트에서 직접 확인 후 조정하세요.';
+  $('basis').textContent = '손절 근거: '+basisS+' · 목표 근거: '+basisT+' · 제안값이며 지지/저항은 차트에서 직접 확인 후 조정하세요.';
 }
 
 function drawChart(entry, stop, target){
