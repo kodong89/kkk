@@ -277,20 +277,39 @@ function analyze(){
 
   const R = entry - stop;
 
-  // 목표: 60봉 고점 (저항) vs 2R — 단 진입가 대비 +20% 상한 (스윙 현실 범위)
-  const highs = candles.slice(-60);
-  const resistance = Math.max(...highs.map(c=>c.h));
-  const cap = entry * 1.20;
+  // 목표: 스윙하이(양옆 3봉보다 높은 봉우리)를 찾아 진입가 위 가장 가까운 저항 사용
+  const look = candles.slice(-90);
+  const pivots = [];
+  for(let i=3; i<look.length-3; i++){
+    const h = look[i].h;
+    let isPivot = true;
+    for(let j=i-3; j<=i+3; j++){
+      if(j!==i && look[j].h >= h){ isPivot = false; break; }
+    }
+    if(isPivot) pivots.push(h);
+  }
+  // 진입가보다 1% 이상 위에 있는 저항들, 가까운 순
+  const above = pivots.filter(p => p > entry*1.01).sort((a,b)=>a-b);
+  const maxHigh = Math.max(...look.map(c=>c.h));
+
   let target, basisT;
-  if(resistance > entry + R * 1.5 && resistance <= cap){
-    target = resistance;
-    basisT = '최근 60일 고점(저항선) ' + fmt(resistance);
-  } else if(resistance > cap){
-    target = Math.max(cap, entry + R * 2);
-    basisT = '저항(' + fmt(resistance) + ')이 너무 멀어 +20% 상한 적용 — 도달 시 분할 익절 후 재평가';
+  const nearRes = above.find(p => (p-entry)/R >= 1.5); // 손익비 1.5 이상 나오는 가장 가까운 저항
+  if(nearRes){
+    target = nearRes;
+    const next = above.find(p => p > nearRes*1.01);
+    basisT = '가장 가까운 저항(스윙하이) ' + fmt(nearRes)
+      + (next ? ' — 돌파 시 다음 저항 ' + fmt(next) : '');
+    if(above[0] < nearRes){
+      basisT = '1차 저항 ' + fmt(above[0]) + '은 손익비 부족 — 그 위 저항 ' + fmt(nearRes) + ' 기준' + (next ? ', 다음 ' + fmt(next) : '');
+    }
+  } else if(above.length){
+    target = above[0];
+    basisT = '가장 가까운 저항 ' + fmt(above[0]) + ' — 손익비 부족, 진입 재검토';
   } else {
-    target = entry + R * 2;
-    basisT = '저항이 가까워 2R 지점으로 설정';
+    target = Math.min(entry + R * 2, entry * 1.20);
+    basisT = maxHigh <= entry*1.01
+      ? '위에 저항 없음(신고가 영역) — 2R 지점 기준'
+      : '뚜렷한 저항 미탐지 — 2R 지점 기준';
   }
 
   const rr = (target-entry)/R;
