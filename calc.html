@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>목표 수익률 계산기</title>
+<style>
+  :root{
+    --bg:#101418;
+    --panel:#181e24;
+    --line:#262e36;
+    --text:#e8edf2;
+    --sub:#8a97a3;
+    --accent:#4fc3f7;
+    --good:#4caf7d;
+    --warn:#e0a53e;
+    --bad:#e05c5c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:24px 16px 60px;
+  }
+  .wrap{width:100%;max-width:520px;}
+  h1{font-size:20px;font-weight:700;margin-bottom:4px;}
+  .desc{font-size:13px;color:var(--sub);margin-bottom:24px;line-height:1.5;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:16px;
+  }
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;}
+  .inputrow{display:flex;align-items:center;gap:8px;}
+  input[type=number],input[type=text]{
+    flex:1;
+    background:var(--bg);
+    border:1px solid var(--line);
+    border-radius:8px;
+    color:var(--text);
+    font-size:17px;
+    font-weight:600;
+    padding:12px 14px;
+    width:100%;
+    -moz-appearance:textfield;
+  }
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  .unit{font-size:14px;color:var(--sub);min-width:36px;text-align:left;}
+
+  .result{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:24px 20px;
+    text-align:center;
+  }
+  .result .label{font-size:13px;color:var(--sub);margin-bottom:8px;}
+  .bignum{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1.1;}
+  .bignum small{font-size:20px;font-weight:700;}
+  .verdict{
+    display:inline-block;
+    margin-top:14px;
+    padding:6px 16px;
+    border-radius:20px;
+    font-size:14px;
+    font-weight:700;
+  }
+  .verdict-note{font-size:13px;color:var(--sub);margin-top:12px;line-height:1.6;}
+
+  .gauge{
+    margin-top:20px;
+    height:8px;
+    border-radius:4px;
+    background:linear-gradient(90deg,var(--good) 0%,var(--good) 30%,var(--warn) 30%,var(--warn) 60%,var(--bad) 60%,var(--bad) 100%);
+    position:relative;
+  }
+  .gauge .pin{
+    position:absolute;
+    top:-6px;
+    width:4px;height:20px;
+    background:#fff;
+    border-radius:2px;
+    transform:translateX(-50%);
+    transition:left .3s ease;
+  }
+  .gauge-labels{
+    display:flex;justify-content:space-between;
+    font-size:11px;color:var(--sub);margin-top:6px;
+  }
+
+  .alt{
+    margin-top:16px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px 20px;
+  }
+  .alt h2{font-size:14px;font-weight:700;margin-bottom:10px;color:var(--accent);}
+  .alt table{width:100%;border-collapse:collapse;font-size:13px;}
+  .alt td{padding:7px 0;border-bottom:1px solid var(--line);}
+  .alt tr:last-child td{border-bottom:none;}
+  .alt td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;}
+  .alt .note{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>목표 수익률 계산기</h1>
+  <p class="desc">원금·추가납입·목표기간을 넣으면 필요한 월 복리 수익률과 현실성 판정이 나옵니다.</p>
+
+  <div class="panel">
+    <div class="field">
+      <label for="principal">현재 원금</label>
+      <div class="inputrow">
+        <input type="text" id="principal" value="30,000,000" inputmode="numeric">
+        <span class="unit">원</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="monthly">월 추가납입</label>
+      <div class="inputrow">
+        <input type="text" id="monthly" value="0" inputmode="numeric">
+        <span class="unit">원</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="target">목표 금액</label>
+      <div class="inputrow">
+        <input type="text" id="target" value="100,000,000" inputmode="numeric">
+        <span class="unit">원</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="months">목표 기간</label>
+      <div class="inputrow">
+        <input type="number" id="months" value="24" min="1" max="600" inputmode="numeric">
+        <span class="unit">개월</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="result">
+    <div class="label">필요 월 수익률 (복리)</div>
+    <div class="bignum" id="rate">-</div>
+    <div id="verdict" class="verdict">-</div>
+    <div class="gauge"><div class="pin" id="pin" style="left:0%"></div></div>
+    <div class="gauge-labels"><span>월 0%</span><span>3%</span><span>6%</span><span>10%+</span></div>
+    <div class="verdict-note" id="note"></div>
+  </div>
+
+  <div class="alt">
+    <h2>같은 조건에서 기간별 필요 수익률</h2>
+    <table id="alttable"></table>
+    <p class="note" id="altnote"></p>
+  </div>
+</div>
+
+<script>
+function requiredRate(P, C, T, n){
+  // T = P(1+r)^n + C*((1+r)^n - 1)/r  -> r을 이분법으로 탐색
+  let lo = 0, hi = 1.0; // 월 0% ~ 100%
+  const fv = r => {
+    if (r < 1e-9) return P + C * n;
+    const g = Math.pow(1 + r, n);
+    return P * g + C * (g - 1) / r;
+  };
+  if (fv(hi) < T) return null; // 월 100%로도 불가
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (fv(mid) < T) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function verdictOf(r){
+  const pct = r * 100;
+  if (pct <= 0.6)  return {t:'매우 현실적', c:'var(--good)', n:'예·적금 수준. 굳이 위험을 질 필요가 없는 구간입니다.'};
+  if (pct <= 1.5)  return {t:'현실적', c:'var(--good)', n:'지수 투자 장기 평균 수준. 규칙만 지키면 도달 가능한 구간입니다.'};
+  if (pct <= 3)    return {t:'도전적', c:'var(--warn)', n:'꾸준히 내려면 검증된 매매 규칙과 손절 원칙이 필수입니다. 손실 관리가 수익률보다 중요해지는 구간입니다.'};
+  if (pct <= 6)    return {t:'매우 어려움', c:'var(--warn)', n:'전업 트레이더도 연 단위로 유지하기 어려운 수준입니다. 기간을 늘리거나 추가납입을 검토하세요.'};
+  if (pct <= 10)   return {t:'비현실적', c:'var(--bad)', n:'이 수익률을 노리는 순간 레버리지·몰빵으로 가게 되고, 계좌가 먼저 사라질 확률이 훨씬 높습니다.'};
+  return {t:'도박 수준', c:'var(--bad)', n:'매매가 아니라 복권 기대값입니다. 목표 기간이나 추가납입을 조정하세요.'};
+}
+
+function fmt(r){
+  const pct = r * 100;
+  return pct < 10 ? pct.toFixed(2) : pct.toFixed(1);
+}
+
+function parseWon(id){
+  const v = document.getElementById(id).value.replace(/[^0-9]/g, '');
+  return Number(v) || 0;
+}
+
+function calc(){
+  const P = parseWon('principal');
+  const C = parseWon('monthly');
+  const T = parseWon('target');
+  const n = Math.max(1, Math.floor(Number(document.getElementById('months').value) || 1));
+
+  const rateEl = document.getElementById('rate');
+  const vEl = document.getElementById('verdict');
+  const noteEl = document.getElementById('note');
+  const pin = document.getElementById('pin');
+
+  if (P <= 0 || T <= 0) { rateEl.textContent = '-'; vEl.textContent = '-'; noteEl.textContent=''; return; }
+
+  if (T <= P) {
+    rateEl.innerHTML = '0<small>%</small>';
+    vEl.textContent = '이미 달성';
+    vEl.style.background = 'var(--good)'; vEl.style.color = '#0d1512';
+    noteEl.textContent = '목표 금액이 현재 원금 이하입니다.';
+    pin.style.left = '0%';
+    renderAlt(P, C, T);
+    return;
+  }
+
+  const r = requiredRate(P, C, T, n);
+  if (r === null) {
+    rateEl.innerHTML = '100<small>%+</small>';
+    vEl.textContent = '계산 불가';
+    vEl.style.background = 'var(--bad)'; vEl.style.color = '#fff';
+    noteEl.textContent = '월 100% 수익률로도 도달할 수 없는 조건입니다.';
+    pin.style.left = '100%';
+    renderAlt(P, C, T);
+    return;
+  }
+
+  const v = verdictOf(r);
+  rateEl.innerHTML = '월 ' + fmt(r) + '<small>%</small>';
+  vEl.textContent = v.t;
+  vEl.style.background = v.c;
+  vEl.style.color = (v.c === 'var(--warn)') ? '#1a1408' : '#0d1512';
+  if (v.c === 'var(--bad)') vEl.style.color = '#fff';
+
+  const annual = (Math.pow(1 + r, 12) - 1) * 100;
+  noteEl.textContent = '연 환산 약 ' + (annual < 100 ? annual.toFixed(1) : Math.round(annual)) + '% · ' + v.n;
+
+  // 게이지: 월 0~10% 구간 매핑
+  const pos = Math.min(100, (r * 100 / 10) * 100);
+  pin.style.left = pos + '%';
+
+  renderAlt(P, C, T);
+}
+
+function renderAlt(P, C, T){
+  const periods = [12, 24, 36, 60, 120];
+  const tbl = document.getElementById('alttable');
+  let html = '';
+  periods.forEach(n => {
+    const r = requiredRate(P, C, T, n);
+    let val, color;
+    if (r === null) { val = '불가'; color = 'var(--bad)'; }
+    else if (r < 1e-6) { val = '월 0%'; color = 'var(--good)'; }
+    else {
+      const v = verdictOf(r);
+      val = '월 ' + fmt(r) + '%';
+      color = v.c;
+    }
+    const yr = n % 12 === 0 ? (n/12) + '년' : n + '개월';
+    html += '<tr><td>' + yr + '</td><td style="color:' + color + '">' + val + '</td></tr>';
+  });
+  tbl.innerHTML = html;
+  document.getElementById('altnote').textContent =
+    '수익률을 올리는 것보다 기간을 늘리거나 추가납입을 키우는 쪽이 확실합니다.';
+}
+
+['principal','monthly','target'].forEach(id=>{
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    const raw = el.value.replace(/[^0-9]/g, '');
+    const before = el.value.length;
+    const pos = el.selectionStart;
+    el.value = raw ? Number(raw).toLocaleString('ko-KR') : '';
+    const after = el.value.length;
+    const newPos = Math.max(0, pos + (after - before));
+    el.setSelectionRange(newPos, newPos);
+    calc();
+  });
+});
+document.getElementById('months').addEventListener('input', calc);
+calc();
+</script>
+</body>
+</html>
