@@ -122,7 +122,7 @@
     <div class="field">
       <label for="principal">현재 원금</label>
       <div class="inputrow">
-        <input type="text" id="principal" value="30,000,000" inputmode="numeric">
+        <input type="text" id="principal" value="0" inputmode="numeric">
         <span class="unit">원</span>
       </div>
     </div>
@@ -136,14 +136,14 @@
     <div class="field">
       <label for="target">목표 금액</label>
       <div class="inputrow">
-        <input type="text" id="target" value="100,000,000" inputmode="numeric">
+        <input type="text" id="target" value="0" inputmode="numeric">
         <span class="unit">원</span>
       </div>
     </div>
     <div class="field">
       <label for="months">목표 기간</label>
       <div class="inputrow">
-        <input type="number" id="months" value="24" min="1" max="600" inputmode="numeric">
+        <input type="number" id="months" value="0" min="0" max="600" inputmode="numeric">
         <span class="unit">개월</span>
       </div>
     </div>
@@ -206,14 +206,24 @@ function calc(){
   const P = parseWon('principal');
   const C = parseWon('monthly');
   const T = parseWon('target');
-  const n = Math.max(1, Math.floor(Number(document.getElementById('months').value) || 1));
+  const n = Math.floor(Number(document.getElementById('months').value) || 0);
 
   const rateEl = document.getElementById('rate');
   const vEl = document.getElementById('verdict');
   const noteEl = document.getElementById('note');
   const pin = document.getElementById('pin');
 
-  if (P <= 0 || T <= 0) { rateEl.textContent = '-'; vEl.textContent = '-'; noteEl.textContent=''; return; }
+  if (P <= 0 || T <= 0 || n <= 0) {
+    rateEl.textContent = '-';
+    vEl.textContent = '입력 대기';
+    vEl.style.background = 'var(--line)';
+    vEl.style.color = 'var(--sub)';
+    noteEl.textContent = '원금·목표 금액·목표 기간을 입력하세요.';
+    pin.style.left = '0%';
+    document.getElementById('alttable').innerHTML = '';
+    document.getElementById('altnote').textContent = '';
+    return;
+  }
 
   if (T <= P) {
     rateEl.innerHTML = '0<small>%</small>';
